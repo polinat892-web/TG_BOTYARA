@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Тесты — Telegram Mini App</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+        body {
+            background: var(--tg-theme-bg-color, #1a2634);
+            color: var(--tg-theme-text-color, #ffffff);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 16px;
+        }
+        #app {
+            max-width: 600px;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .header {
+            padding: 16px 0;
+            font-size: 26px;
+            font-weight: 700;
+            color: var(--tg-theme-text-color, #ffffff);
+            border-bottom: 2px solid var(--tg-theme-hint-color, #3a4a5a);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+        .user-info {
+            font-size: 14px;
+            opacity: 0.8;
+            background: var(--tg-theme-secondary-bg-color, #2c3a47);
+            padding: 4px 12px;
+            border-radius: 20px;
+        }
+        .menu-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin: 16px 0;
+        }
+        .menu-card {
+            background: var(--tg-theme-secondary-bg-color, #2c3a47);
+            border-radius: 20px;
+            padding: 24px 16px;
+            text-align: center;
+            cursor: pointer;
+            transition: transform 0.15s, background 0.2s;
+            color: var(--tg-theme-text-color, #ffffff);
+            border: 1px solid var(--tg-theme-hint-color, #3e5563);
+            position: relative;
+        }
+        .menu-card:active { transform: scale(0.96); background: var(--tg-theme-button-color, #3e6b8c); }
+        .completed-badge {
+            position: absolute;
+            top: 12px;
+            right: 12px;
+            background: #4caf50;
+            color: white;
+            border-radius: 20px;
+            padding: 4px 8px;
+            font-size: 10px;
+            font-weight: bold;
+        }
+        .menu-emoji { font-size: 42px; margin-bottom: 12px; }
+        .menu-title { font-weight: 600; font-size: 18px; margin-bottom: 6px; }
+        .menu-desc { font-size: 12px; opacity: 0.7; }
+        .last-result { font-size: 11px; color: #4caf50; margin-top: 8px; }
+        .messages {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            max-height: 55vh;
+            overflow-y: auto;
+            padding: 8px 4px;
+        }
+        .bot-message {
+            background: var(--tg-theme-secondary-bg-color, #2c3a47);
+            border: 1px solid var(--tg-theme-hint-color, #3e5563);
+            border-radius: 20px 20px 20px 4px;
+            padding: 18px;
+            max-width: 90%;
+            align-self: flex-start;
+            color: var(--tg-theme-text-color, #ffffff);
+            line-height: 1.5;
+        }
+        .question-text { font-size: 17px; font-weight: 500; margin-bottom: 18px; }
+        .options-preview {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 8px;
+        }
+        .option-preview {
+            background: var(--tg-theme-bg-color, #1a2634);
+            border-radius: 14px;
+            padding: 12px 16px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            border: 1px solid var(--tg-theme-hint-color, #3e5563);
+        }
+        .option-number {
+            background: var(--tg-theme-button-color, #3e6b8c);
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 15px;
+            flex-shrink: 0;
+        }
+        .result-message {
+            background: linear-gradient(135deg, #2e7d32, #1b5e20);
+            border-radius: 20px;
+            padding: 24px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: 600;
+            margin: 16px 0;
+            line-height: 1.6;
+        }
+        .result-details {
+            background: var(--tg-theme-secondary-bg-color, #2c3a47);
+            border-radius: 16px;
+            padding: 16px;
+            margin-top: 12px;
+            font-size: 14px;
+            text-align: left;
+        }
+        .score-highlight {
+            font-size: 36px;
+            font-weight: 800;
+            color: #ffd700;
+            margin: 10px 0;
+        }
+        .buttons-panel {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            justify-content: center;
+            margin-top: 16px;
+            background: var(--tg-theme-bg-color, #1a2634);
+            padding: 16px 0;
+            position: sticky;
+            bottom: 0;
+        }
+        .action-btn {
+            background: var(--tg-theme-button-color, #3e6b8c);
+            color: var(--tg-theme-button-text-color, white);
+            border: none;
+            border-radius: 40px;
+            padding: 14px 24px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.1s, transform 0.1s;
+            flex: 1 1 auto;
+            min-width: 80px;
+            box-shadow: 0 4px 8px rgba(0,0,0,0.3);
+        }
+        .option-btn {
+            background: var(--tg-theme-secondary-bg-color, #2c3a47);
+            color: var(--tg-theme-text-color, white);
+            border: 2px solid var(--tg-theme-button-color, #3e6b8c);
+            min-width: 70px;
+            flex: 1;
+            font-weight: 700;
+            padding: 14px 0;
+        }
+        .action-btn:active { transform: scale(0.95); opacity: 0.9; }
+        .menu-btn { background: var(--tg-theme-hint-color, #4a5a6a); }
+        .retry-btn { background: #ff9800; }
+        .hidden { display: none; }
+        .progress-container {
+            background: var(--tg-theme-secondary-bg-color, #2c3a47);
+            border-radius: 20px;
+            height: 8px;
+            width: 100%;
+            margin: 8px 0;
+        }
+        .progress-fill {
+            background: var(--tg-theme-button-color, #3e6b8c);
+            height: 100%;
+            border-radius: 20px;
+            width: 0%;
+            transition: width 0.3s;
+        }
+        .test-header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 14px;
+            color: var(--tg-theme-hint-color, #a0b0c0);
+        }
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+        .new-badge { animation: pulse 1s infinite; }
+    </style>
+</head>
+<body>
+    <div id="app">
+        <div class="header">
+            <span>📋 Тестовый центр</span>
+            <div class="user-info" id="userInfo">Загрузка...</div>
+        </div>
+        <div id="progressContainer" class="hidden">
+            <div class="test-header">
+                <span id="testName"></span>
+                <span id="questionCounter"></span>
+            </div>
+            <div class="progress-container">
+                <div id="progressFill" class="progress-fill"></div>
+            </div>
+        </div>
+        <div class="messages" id="messages"></div>
+        <div class="buttons-panel" id="buttons"></div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        const user = tg.initDataUnsafe?.user;
+        const userId = user?.id || 'anonymous_' + Math.random().toString(36).substr(2, 9);
+        const userName = user?.first_name || user?.username || 'Гость';
+        document.getElementById('userInfo').textContent = userName;
+
+        const STORAGE_KEY = `test_results_${userId}`;
+        let userResults = {};
+
+        function loadUserResults() {
+            const saved = localStorage.getItem(STORAGE_KEY);
+            if (saved) userResults = JSON.parse(saved);
+            else userResults = {};
+        }
+
+        function saveTestResult(testId, resultData) {
+            userResults[testId] = {
+                completedAt: new Date().toISOString(),
+                result: resultData.resultText,
+                details: resultData.details,
+                score: resultData.score,
+                answers: resultData.answers
+            };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(userResults));
+        }
+
+        function hasCompletedTest(testId) { return userResults[testId] !== undefined; }
+        function getPreviousResult(testId) { return userResults[testId]; }
+
+        // ==================== ТЕСТ ТОМАСА-КИЛМАННА (30 вопросов) ====================
+        const thomasQuestions = [
+            { id: 1, question: "Когда возникает конфликт, я обычно...", A: "Настаиваю на своем решении, чтобы добиться желаемого", B: "Стараюсь найти решение, которое устроит всех", scoreA: 'COMPETING', scoreB: 'COLLABORATING' },
+            { id: 2, question: "Если коллега не согласен с моим предложением, я...", A: "Предлагаю найти золотую середину", B: "Предлагаю отложить обсуждение на потом", scoreA: 'COMPROMISING', scoreB: 'AVOIDING' },
+            { id: 3, question: "Когда конфликт затрагивает важные для меня вопросы, я...", A: "Борюсь за свои интересы до конца", B: "Иду на уступки, чтобы сохранить отношения", scoreA: 'COMPETING', scoreB: 'ACCOMMODATING' },
+            { id: 4, question: "В споре с близким человеком я обычно...", A: "Стараюсь понять его точку зрения и найти общее решение", B: "Предлагаю обоим немного уступить", scoreA: 'COLLABORATING', scoreB: 'COMPROMISING' },
+            { id: 5, question: "Если начальник дает невыполнимое задание, я...", A: "Молча выполняю, как могу", B: "Избегаю обсуждения этого вопроса", scoreA: 'ACCOMMODATING', scoreB: 'AVOIDING' },
+            { id: 6, question: "Когда в команде возникают разногласия, я...", A: "Предлагаю обсудить все мнения и прийти к консенсусу", B: "Настаиваю на своем варианте как наиболее правильном", scoreA: 'COLLABORATING', scoreB: 'COMPETING' },
+            { id: 7, question: "Если партнер по проекту не выполняет свою часть работы, я...", A: "Говорю, что сделаю его часть, чтобы проект не пострадал", B: "Предлагаю разделить работу по-другому", scoreA: 'ACCOMMODATING', scoreB: 'COMPROMISING' },
+            { id: 8, question: "Когда спор становится слишком эмоциональным, я...", A: "Предлагаю сделать перерыв и вернуться к обсуждению позже", B: "Стараюсь успокоить всех и найти компромисс", scoreA: 'AVOIDING', scoreB: 'COMPROMISING' },
+            { id: 9, question: "Если мое мнение не учитывают при принятии решения, я...", A: "Настойчиво требую, чтобы мое мнение было услышано", B: "Стараюсь доказать свою правоту с помощью фактов и логики", scoreA: 'COMPETING', scoreB: 'COLLABORATING' },
+            { id: 10, question: "Когда конфликт не принципиален для меня, я...", A: "Легко соглашаюсь с другим человеком", B: "Избегаю дальнейшего обсуждения", scoreA: 'ACCOMMODATING', scoreB: 'AVOIDING' },
+            { id: 11, question: "В конфликте с подчиненным я...", A: "Требую выполнения моих указаний без возражений", B: "Стараюсь объяснить свою позицию и выслушать его", scoreA: 'COMPETING', scoreB: 'COLLABORATING' },
+            { id: 12, question: "Если друзья спорят, я...", A: "Предлагаю каждому немного уступить", B: "Стараюсь их помирить, найдя общее решение", scoreA: 'COMPROMISING', scoreB: 'COLLABORATING' },
+            { id: 13, question: "Когда меня критикуют незаслуженно, я...", A: "Молча принимаю критику, чтобы не усугублять ситуацию", B: "Избегаю дальнейшего общения с этим человеком", scoreA: 'ACCOMMODATING', scoreB: 'AVOIDING' },
+            { id: 14, question: "В переговорах я обычно...", A: "Стараюсь добиться максимальной выгоды для себя", B: "Ищу вариант, где обе стороны получат что-то важное", scoreA: 'COMPETING', scoreB: 'COLLABORATING' },
+            { id: 15, question: "Если коллега постоянно перебивает меня на совещаниях, я...", A: "Терпеливо жду, когда он закончит", B: "Предлагаю установить правила выступления", scoreA: 'ACCOMMODATING', scoreB: 'COMPROMISING' },
+            { id: 16, question: "Когда проект находится под угрозой из-за разногласий в команде, я...", A: "Беру руководство на себя и принимаю решение единолично", B: "Организую мозговой штурм для поиска лучшего решения", scoreA: 'COMPETING', scoreB: 'COLLABORATING' },
+            { id: 17, question: "Если супруг(а) хочет провести отпуск не там, где хочу я, я...", A: "Предлагаю разделить отпуск или выбрать нейтральное место", B: "Соглашаюсь с его(ее) выбором, чтобы избежать ссоры", scoreA: 'COMPROMISING', scoreB: 'ACCOMMODATING' },
+            { id: 18, question: "Когда начальник неправ, но настаивает на своем, я...", A: "Молча выполняю указания, даже если не согласен", B: "Стараюсь мягко предложить альтернативу", scoreA: 'ACCOMMODATING', scoreB: 'COLLABORATING' },
+            { id: 19, question: "В конфликте из-за ресурсов на работе я...", A: "Требую свою долю, аргументируя потребностями", B: "Предлагаю поделить ресурсы поровну", scoreA: 'COMPETING', scoreB: 'COMPROMISING' },
+            { id: 20, question: "Если меня обвиняют в чем-то, чего я не делал, я...", A: "Резко отвергаю обвинения и защищаюсь", B: "Спокойно предлагаю разобраться в ситуации вместе", scoreA: 'COMPETING', scoreB: 'COLLABORATING' },
+            { id: 21, question: "Когда сроки горят, а команда не может договориться, я...", A: "Принимаю решение сам и требую выполнения", B: "Предлагаю временное решение, чтобы успеть в срок", scoreA: 'COMPETING', scoreB: 'COMPROMISING' },
+            { id: 22, question: "Если друг постоянно опаздывает на встречи, я...", A: "Молча терплю, чтобы не портить отношения", B: "Перестаю назначать встречи заранее", scoreA: 'ACCOMMODATING', scoreB: 'AVOIDING' },
+            { id: 23, question: "В споре о политике или религии я...", A: "Избегаю таких тем в разговоре", B: "Стараюсь найти точки соприкосновения", scoreA: 'AVOIDING', scoreB: 'COLLABORATING' },
+            { id: 24, question: "Когда клиент недоволен, но его требования нереалистичны, я...", A: "Предлагаю частичное удовлетворение требований", B: "Объясняю, почему требования невыполнимы, и ищу альтернативу", scoreA: 'COMPROMISING', scoreB: 'COLLABORATING' },
+            { id: 25, question: "Если коллега присваивает себе мои идеи, я...", A: "Прямо заявляю о своем авторстве при всех", B: "Говорю с ним наедине о ситуации", scoreA: 'COMPETING', scoreB: 'COLLABORATING' },
+            { id: 26, question: "Когда в семье спорят о распределении обязанностей, я...", A: "Предлагаю составить график дежурств", B: "Беру на себя больше, чтобы избежать конфликтов", scoreA: 'COMPROMISING', scoreB: 'ACCOMMODATING' },
+            { id: 27, question: "Если проектная группа не может выбрать технологию, я...", A: "Предлагаю протестировать несколько вариантов", B: "Настаиваю на той технологии, в которой лучше разбираюсь", scoreA: 'COLLABORATING', scoreB: 'COMPETING' },
+            { id: 28, question: "Когда меня перебивают в важном разговоре, я...", A: "Терпеливо жду своей очереди", B: "Вежливо, но твердо продолжаю говорить", scoreA: 'ACCOMMODATING', scoreB: 'COMPETING' },
+            { id: 29, question: "Если команда не может согласовать дизайн проекта, я...", A: "Предлагаю проголосовать за лучший вариант", B: "Объединяю элементы из разных предложений", scoreA: 'COMPROMISING', scoreB: 'COLLABORATING' },
+            { id: 30, question: "Когда конфликт угрожает дедлайну, я...", A: "Предлагаю быстро принять компромиссное решение", B: "Настаиваю на правильном решении, даже если это займет время", scoreA: 'COMPROMISING', scoreB: 'COMPETING' }
+        ];
+
+        // ==================== ТЕСТ КЕЙРСИ (70 вопросов) ====================
+        const keirseyQuestions = [
+            { id: 1, question: "В компании я обычно:", A: "Наблюдаю и слушаю", B: "Активно общаюсь", scoreA: 'SP', scoreB: 'NF' },
+            { id: 2, question: "При принятии решений я больше полагаюсь на:", A: "Логику и факты", B: "Чувства и эмоции", scoreA: 'NT', scoreB: 'NF' },
+            { id: 3, question: "Я предпочитаю:", A: "Планировать заранее", B: "Действовать спонтанно", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 4, question: "Для меня важнее:", A: "Сохранение традиций", B: "Инновации и изменения", scoreA: 'SJ', scoreB: 'NT' },
+            { id: 5, question: "В работе я ценю:", A: "Стабильность и порядок", B: "Свободу и гибкость", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 6, question: "Я скорее:", A: "Реалист и практик", B: "Мечтатель и идеалист", scoreA: 'SP', scoreB: 'NF' },
+            { id: 7, question: "В общении я:", A: "Прямолинеен и честен", B: "Тактичен и дипломатичен", scoreA: 'NT', scoreB: 'NF' },
+            { id: 8, question: "Мне нравится:", A: "Следовать правилам", B: "Находить обходные пути", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 9, question: "Я больше интересуюсь:", A: "Конкретными фактами", B: "Теориями и идеями", scoreA: 'SJ', scoreB: 'NT' },
+            { id: 10, question: "В сложной ситуации я:", A: "Сохраняю спокойствие", B: "Проявляю эмоции", scoreA: 'NT', scoreB: 'NF' },
+            { id: 11, question: "Я предпочитаю:", A: "Известное и проверенное", B: "Новое и неизведанное", scoreA: 'SJ', scoreB: 'NT' },
+            { id: 12, question: "Для меня важнее:", A: "Справедливость", B: "Гармония", scoreA: 'NT', scoreB: 'NF' },
+            { id: 13, question: "Я скорее:", A: "Осторожный и осмотрительный", B: "Рисковый и смелый", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 14, question: "В обучении я предпочитаю:", A: "Практический опыт", B: "Теоретические знания", scoreA: 'SP', scoreB: 'NT' },
+            { id: 15, question: "Я ценю в людях:", A: "Надежность и ответственность", B: "Креативность и воображение", scoreA: 'SJ', scoreB: 'NF' },
+            { id: 16, question: "Мой подход к жизни:", A: "Серьезный и ответственный", B: "Легкий и спонтанный", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 17, question: "Я больше ориентирован на:", A: "Настоящее", B: "Будущее", scoreA: 'SP', scoreB: 'NT' },
+            { id: 18, question: "В конфликте я стремлюсь:", A: "Установить истину", B: "Сохранить отношения", scoreA: 'NT', scoreB: 'NF' },
+            { id: 19, question: "Я предпочитаю работу:", A: "Структурированную и четкую", B: "Свободную и творческую", scoreA: 'SJ', scoreB: 'NF' },
+            { id: 20, question: "Мне важнее:", A: "Эффективность", B: "Эстетика", scoreA: 'NT', scoreB: 'NF' },
+            { id: 21, question: "Я скорее:", A: "Традиционалист", B: "Новатор", scoreA: 'SJ', scoreB: 'NT' },
+            { id: 22, question: "В свободное время я предпочитаю:", A: "Активный отдых", B: "Спокойные занятия", scoreA: 'SP', scoreB: 'SJ' },
+            { id: 23, question: "Я больше доверяю:", A: "Опыту", B: "Интуиции", scoreA: 'SJ', scoreB: 'NF' },
+            { id: 24, question: "При принятии решений я:", A: "Взвешиваю все за и против", B: "Доверяю внутреннему голосу", scoreA: 'NT', scoreB: 'NF' },
+            { id: 25, question: "Я ценю в себе:", A: "Практичность", B: "Творчество", scoreA: 'SP', scoreB: 'NF' },
+            { id: 26, question: "Мне комфортнее:", A: "В одиночестве", B: "В компании", scoreA: 'NT', scoreB: 'NF' },
+            { id: 27, question: "Я предпочитаю:", A: "Конкретные инструкции", B: "Общие указания", scoreA: 'SJ', scoreB: 'NT' },
+            { id: 28, question: "Для меня важнее:", A: "Факты", B: "Возможности", scoreA: 'SJ', scoreB: 'NT' },
+            { id: 29, question: "Я скорее:", A: "Реалист", B: "Идеалист", scoreA: 'SP', scoreB: 'NF' },
+            { id: 30, question: "В отношениях я ценю:", A: "Стабильность", B: "Страсть", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 31, question: "Я предпочитаю:", A: "Избегать конфликтов", B: "Решать проблемы открыто", scoreA: 'NF', scoreB: 'NT' },
+            { id: 32, question: "Мне важнее:", A: "Быть полезным", B: "Быть уникальным", scoreA: 'SJ', scoreB: 'NF' },
+            { id: 33, question: "Я скорее:", A: "Терпеливый", B: "Нетерпеливый", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 34, question: "В работе я предпочитаю:", A: "Закончить одно дело", B: "Работать над несколькими", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 35, question: "Я больше ориентирован на:", A: "Процесс", B: "Результат", scoreA: 'SP', scoreB: 'NT' },
+            { id: 36, question: "Мне нравится:", A: "Следовать плану", B: "Импровизировать", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 37, question: "Я ценю в информации:", A: "Точность", B: "Интересность", scoreA: 'NT', scoreB: 'NF' },
+            { id: 38, question: "Я скорее:", A: "Консервативный", B: "Либеральный", scoreA: 'SJ', scoreB: 'NT' },
+            { id: 39, question: "Для меня важнее:", A: "Быть правым", B: "Быть понятым", scoreA: 'NT', scoreB: 'NF' },
+            { id: 40, question: "Я предпочитаю:", A: "Рутинную работу", B: "Разнообразные задачи", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 41, question: "Мне комфортнее:", A: "В знакомой обстановке", B: "В новых ситуациях", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 42, question: "Я больше доверяю:", A: "Статистике", B: "Личному опыту", scoreA: 'NT', scoreB: 'NF' },
+            { id: 43, question: "Я скорее:", A: "Организованный", B: "Гибкий", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 44, question: "Для меня важнее:", A: "Здравый смысл", B: "Воображение", scoreA: 'SP', scoreB: 'NF' },
+            { id: 45, question: "Я предпочитаю:", A: "Прямые ответы", B: "Дипломатичные ответы", scoreA: 'NT', scoreB: 'NF' },
+            { id: 46, question: "Мне важнее:", A: "Содержание", B: "Форма", scoreA: 'NT', scoreB: 'NF' },
+            { id: 47, question: "Я скорее:", A: "Последовательный", B: "Спонтанный", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 48, question: "В обучении я предпочитаю:", A: "Структурированные курсы", B: "Самостоятельное изучение", scoreA: 'SJ', scoreB: 'NT' },
+            { id: 49, question: "Я ценю в работе:", A: "Стабильность", B: "Возможности для роста", scoreA: 'SJ', scoreB: 'NT' },
+            { id: 50, question: "Мой стиль общения:", A: "Формальный", B: "Неформальный", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 51, question: "Я скорее:", A: "Осторожный в высказываниях", B: "Откровенный", scoreA: 'NF', scoreB: 'NT' },
+            { id: 52, question: "Для меня важнее:", A: "Фактическая правда", B: "Эмоциональная правда", scoreA: 'NT', scoreB: 'NF' },
+            { id: 53, question: "Я предпочитаю:", A: "Избегать ошибок", B: "Экспериментировать", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 54, question: "Мне комфортнее:", A: "С четкими инструкциями", B: "С свободой действий", scoreA: 'SJ', scoreB: 'NT' },
+            { id: 55, question: "Я скорее:", A: "Реалистичный в целях", B: "Амбициозный", scoreA: 'SP', scoreB: 'NT' },
+            { id: 56, question: "Для меня важнее:", A: "Процедуры", B: "Результаты", scoreA: 'SJ', scoreB: 'NT' },
+            { id: 57, question: "Я предпочитаю:", A: "Работать в одиночку", B: "Работать в команде", scoreA: 'NT', scoreB: 'NF' },
+            { id: 58, question: "Мне важнее:", A: "Быть компетентным", B: "Быть любимым", scoreA: 'NT', scoreB: 'NF' },
+            { id: 59, question: "Я скорее:", A: "Прагматик", B: "Мечтатель", scoreA: 'SP', scoreB: 'NF' },
+            { id: 60, question: "В принятии решений я:", A: "Медленный и обдуманный", B: "Быстрый и решительный", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 61, question: "Я ценю в себе:", A: "Надежность", B: "Оригинальность", scoreA: 'SJ', scoreB: 'NF' },
+            { id: 62, question: "Мне важнее:", A: "Соответствовать стандартам", B: "Выделяться из толпы", scoreA: 'SJ', scoreB: 'NF' },
+            { id: 63, question: "Я скорее:", A: "Осторожный с деньгами", B: "Щедрый", scoreA: 'SJ', scoreB: 'NF' },
+            { id: 64, question: "Я предпочитаю:", A: "Известные маршруты", B: "Новые пути", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 65, question: "Мне комфортнее:", A: "В структурированной среде", B: "В хаотичной среде", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 66, question: "Я скорее:", A: "Последовательный в привычках", B: "Разнообразный в интересах", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 67, question: "Для меня важнее:", A: "Закончить начатое", B: "Начать новое", scoreA: 'SJ', scoreB: 'SP' },
+            { id: 68, question: "Я предпочитаю:", A: "Детальные описания", B: "Общие концепции", scoreA: 'SJ', scoreB: 'NT' },
+            { id: 69, question: "Мне важнее:", A: "Практическая польза", B: "Теоретическая ценность", scoreA: 'SP', scoreB: 'NT' },
+            { id: 70, question: "Я скорее:", A: "Терпимый к рутине", B: "Ищущий новизны", scoreA: 'SJ', scoreB: 'SP' }
+        ];
+
+        // ==================== МОТИВАЦИОННЫЙ ТЕСТ (50 вопросов) ====================
+        const motivationQuestions = [
+            { id: 1, question: "Мне важно постоянно совершенствовать свои навыки и умения.", category: 'ACHIEVEMENT' },
+            { id: 2, question: "Я ставлю перед собой амбициозные цели и стремлюсь их достичь.", category: 'ACHIEVEMENT' },
+            { id: 3, question: "Мне нравится браться за сложные задачи, которые требуют максимум усилий.", category: 'ACHIEVEMENT' },
+            { id: 4, question: "Я получаю удовольствие от решения трудных проблем.", category: 'ACHIEVEMENT' },
+            { id: 5, question: "Для меня важно быть лучшим в том, чем я занимаюсь.", category: 'ACHIEVEMENT' },
+            { id: 6, question: "Я стремлюсь к профессиональному росту и развитию.", category: 'ACHIEVEMENT' },
+            { id: 7, question: "Мне важно видеть конкретные результаты своей работы.", category: 'ACHIEVEMENT' },
+            { id: 8, question: "Я часто сравниваю свои достижения с достижениями других.", category: 'ACHIEVEMENT' },
+            { id: 9, question: "Невыполненная задача вызывает у меня дискомфорт.", category: 'ACHIEVEMENT' },
+            { id: 10, question: "Я готов много работать ради достижения успеха.", category: 'ACHIEVEMENT' },
+            { id: 11, question: "Мне нравится брать на себя ответственность за других людей.", category: 'POWER' },
+            { id: 12, question: "Я чувствую себя комфортно, когда руковожу проектом или командой.", category: 'POWER' },
+            { id: 13, question: "Мне важно иметь возможность влиять на решения других.", category: 'POWER' },
+            { id: 14, question: "Я получаю удовольствие от того, что могу контролировать ситуацию.", category: 'POWER' },
+            { id: 15, question: "Мне нравится убеждать других в своей точке зрения.", category: 'POWER' },
+            { id: 16, question: "Я стремлюсь к положению, которое дает власть и авторитет.", category: 'POWER' },
+            { id: 17, question: "Мне важно, чтобы мои указания выполнялись без возражений.", category: 'POWER' },
+            { id: 18, question: "Я чувствую себя увереннее, когда руковожу процессом.", category: 'POWER' },
+            { id: 19, question: "Мне нравится организовывать работу других людей.", category: 'POWER' },
+            { id: 20, question: "Я стремлюсь к позиции, где можно принимать важные решения.", category: 'POWER' },
+            { id: 21, question: "Для меня важно иметь хорошие отношения с коллегами.", category: 'AFFILIATION' },
+            { id: 22, question: "Я ценю теплую и дружескую атмосферу на работе.", category: 'AFFILIATION' },
+            { id: 23, question: "Мне нравится работать в команде, а не в одиночку.", category: 'AFFILIATION' },
+            { id: 24, question: "Я стремлюсь быть частью коллектива, чувствовать принадлежность.", category: 'AFFILIATION' },
+            { id: 25, question: "Для меня важно поддерживать контакты с людьми вне работы.", category: 'AFFILIATION' },
+            { id: 26, question: "Я избегаю конфликтов и стремлюсь к гармонии в отношениях.", category: 'AFFILIATION' },
+            { id: 27, question: "Мне нравится помогать другим и чувствовать себя полезным.", category: 'AFFILIATION' },
+            { id: 28, question: "Я ценю сотрудничество больше, чем конкуренцию.", category: 'AFFILIATION' },
+            { id: 29, question: "Одиночество на работе вызывает у меня дискомфорт.", category: 'AFFILIATION' },
+            { id: 30, question: "Мне важно чувствовать себя принятым в коллективе.", category: 'AFFILIATION' },
+            { id: 31, question: "Мне важно, чтобы другие ценили мои заслуги.", category: 'RECOGNITION' },
+            { id: 32, question: "Я хочу, чтобы мои успехи были заметны окружающим.", category: 'RECOGNITION' },
+            { id: 33, question: "Похвала и благодарность мотивируют меня работать лучше.", category: 'RECOGNITION' },
+            { id: 34, question: "Мне нравится, когда меня публично отмечают за хорошую работу.", category: 'RECOGNITION' },
+            { id: 35, question: "Я стремлюсь к позициям, которые приносят уважение и почет.", category: 'RECOGNITION' },
+            { id: 36, question: "Для меня важно иметь статус и репутацию в профессиональной среде.", category: 'RECOGNITION' },
+            { id: 37, question: "Мне приятно, когда другие обращаются ко мне за советом.", category: 'RECOGNITION' },
+            { id: 38, question: "Я ценю официальные награды и знаки отличия.", category: 'RECOGNITION' },
+            { id: 39, question: "Мне важно, чтобы мой вклад в общее дело был замечен.", category: 'RECOGNITION' },
+            { id: 40, question: "Я стремлюсь к тому, чтобы мое имя было известно в профессиональных кругах.", category: 'RECOGNITION' },
+            { id: 41, question: "Для меня важна стабильность и предсказуемость на работе.", category: 'SECURITY' },
+            { id: 42, question: "Я предпочитаю ясные инструкции и четкие правила.", category: 'SECURITY' },
+            { id: 43, question: "Мне важно иметь гарантированную работу и стабильный доход.", category: 'SECURITY' },
+            { id: 44, question: "Я избегаю ситуаций с неопределенностью и риском.", category: 'SECURITY' },
+            { id: 45, question: "Для меня важны социальные гарантии и пенсионное обеспечение.", category: 'SECURITY' },
+            { id: 46, question: "Я предпочитаю работать в надежной и проверенной компании.", category: 'SECURITY' },
+            { id: 47, question: "Мне комфортнее в структурированной и организованной среде.", category: 'SECURITY' },
+            { id: 48, question: "Я ценю долгосрочные контракты и постоянную занятость.", category: 'SECURITY' },
+            { id: 49, question: "Мне важно чувствовать защищенность и уверенность в завтрашнем дне.", category: 'SECURITY' },
+            { id: 50, question: "Я предпочитаю эволюционные изменения революционным.", category: 'SECURITY' }
+        ];
+
+        // ==================== ТЕСТ ПРОГРАММИРОВАНИЯ (20 вопросов) ====================
+        const programmingQuestions = [
+            { id: 1, question: "Что выведет следующий код Python: print(type([]))?", options: ["<class 'list'>", "<class 'array'>", "<class 'tuple'>", "<class 'dict'>"], correct: 0 },
+            { id: 2, question: "Какой из этих типов данных является неизменяемым в Python?", options: ["Список", "Словарь", "Кортеж", "Множество"], correct: 2 },
+            { id: 3, question: "Что означает SQL?", options: ["Structured Query Language", "Simple Question Language", "Standard Query Logic", "System Query Language"], correct: 0 },
+            { id: 4, question: "Какой метод HTTP используется для получения данных?", options: ["POST", "GET", "PUT", "DELETE"], correct: 1 },
+            { id: 5, question: "Что такое 'this' в JavaScript?", options: ["Ссылка на текущий объект", "Глобальная переменная", "Ключевое слово для создания объектов", "Функция-конструктор"], correct: 0 },
+            { id: 6, question: "Как объявить переменную в CSS?", options: ["--variable: value;", "var: value;", "$variable = value;", "variable: value;"], correct: 0 },
+            { id: 7, question: "Что такое REST API?", options: ["Архитектурный стиль для веб-сервисов", "Язык программирования", "База данных", "Фреймворк для Python"], correct: 0 },
+            { id: 8, question: "Какой из этих алгоритмов имеет сложность O(log n)?", options: ["Линейный поиск", "Бинарный поиск", "Пузырьковая сортировка", "Быстрая сортировка"], correct: 1 },
+            { id: 9, question: "Что делает оператор '===' в JavaScript?", options: ["Сравнение с приведением типов", "Строгое сравнение без приведения типов", "Присваивание значения", "Проверка на существование"], correct: 1 },
+            { id: 10, question: "Какой протокол используется для безопасного соединения в вебе?", options: ["HTTP", "FTP", "HTTPS", "SMTP"], correct: 2 },
+            { id: 11, question: "Что такое API?", options: ["Интерфейс программирования приложений", "База данных", "Язык программирования", "Операционная система"], correct: 0 },
+            { id: 12, question: "Что означает HTML?", options: ["Hyper Text Markup Language", "Home Tool Markup Language", "Hyperlinks and Text Markup", "High-Level Machine Language"], correct: 0 },
+            { id: 13, question: "Какой язык НЕ для веба?", options: ["JavaScript", "Python", "C++", "PHP"], correct: 2 },
+            { id: 14, question: "Что такое CSS?", options: ["Стили", "Скрипты", "Разметка", "База данных"], correct: 0 },
+            { id: 15, question: "Как объявить переменную в JS?", options: ["let x;", "var x;", "const x;", "Все варианты"], correct: 3 },
+            { id: 16, question: "Что выведет: console.log(2 + '2')?", options: ["4", "22", "Ошибка", "undefined"], correct: 1 },
+            { id: 17, question: "Что такое React?", options: ["Библиотека", "Фреймворк", "Язык", "База данных"], correct: 0 },
+            { id: 18, question: "Что означает CRUD?", options: ["Create Read Update Delete", "Code Run Update Debug", "Create Run Update Data", "Coding Rules"], correct: 0 },
+            { id: 19, question: "Какой язык на сервере?", options: ["Node.js", "Python", "PHP", "Все варианты"], correct: 3 },
+            { id: 20, question: "База данных — это...", options: ["Хранилище", "Таблица", "Сервер", "Файл"], correct: 0 }
+        ];
+
+        // ==================== ОБЪЕКТ ТЕСТОВ ====================
+        const TESTS = {
+            thomas: {
+                name: 'Тест Томаса-Килманна', emoji: '⚔️', description: 'Стратегии поведения в конфликтах',
+                questions: thomasQuestions, type: 'ab',
+                getResult: (answers) => {
+                    const scores = { COMPETING:0, COLLABORATING:0, COMPROMISING:0, AVOIDING:0, ACCOMMODATING:0 };
+                    answers.forEach((ans, idx) => {
+                        const q = thomasQuestions[idx];
+                        const strategy = ans === 'A' ? q.scoreA : q.scoreB;
+                        if (strategy) scores[strategy]++;
+                    });
+                    const sorted = Object.entries(scores).sort((a,b) => b[1] - a[1]);
+                    const mainStrategy = sorted[0][0];
+                    const strategyNames = { 'COMPETING':'Соперничество', 'COLLABORATING':'Сотрудничество', 'COMPROMISING':'Компромисс', 'AVOIDING':'Избегание', 'ACCOMMODATING':'Приспособление' };
+                    const descriptions = {
+                        'COMPETING':'Вы напористы и уверенно отстаиваете свои интересы.',
+                        'COLLABORATING':'Вы ищете решения, выгодные всем участникам.',
+                        'COMPROMISING':'Вы умеете находить золотую середину.',
+                        'AVOIDING':'Вы предпочитаете уходить от конфликтов.',
+                        'ACCOMMODATING':'Вы часто уступаете другим ради сохранения отношений.'
+                    };
+                    return { resultText: `🏆 Ваша основная стратегия: **${strategyNames[mainStrategy]}**\n\n${descriptions[mainStrategy]}`, details: Object.entries(scores).map(([k,v])=>`${strategyNames[k]}: ${v}`).join('\n'), score: scores[mainStrategy] };
+                }
+            },
+            keirsey: {
+                name: 'Тест Кейрси', emoji: '🧠', description: 'Определение темперамента',
+                questions: keirseyQuestions, type: 'ab',
+                getResult: (answers) => {
+                    const scores = { SJ:0, NF:0, NT:0, SP:0 };
+                    answers.forEach((ans, idx) => {
+                        const q = keirseyQuestions[idx];
+                        const cat = ans === 'A' ? q.scoreA : q.scoreB;
+                        if (cat) scores[cat]++;
+                    });
+                    const sorted = Object.entries(scores).sort((a,b) => b[1] - a[1]);
+                    const main = sorted[0][0];
+                    const typeNames = { 'SJ':'Хранитель', 'NF':'Идеалист', 'NT':'Рационал', 'SP':'Ремесленник' };
+                    const descriptions = { 'SJ':'Вы практичны, ответственны и цените традиции.', 'NF':'Вы эмпатичны, творчески и стремитесь к гармонии.', 'NT':'Вы логичны, инновационны и независимы.', 'SP':'Вы спонтанны, адаптивны и живете настоящим.' };
+                    return { resultText: `🧬 Ваш тип темперамента: **${typeNames[main]} (${main})**\n\n${descriptions[main]}`, details: `SJ: ${scores.SJ}, NF: ${scores.NF}, NT: ${scores.NT}, SP: ${scores.SP}`, score: scores[main] };
+                }
+            },
+            motivation: {
+                name: 'Мотивационный тест', emoji: '🔥', description: 'Ведущие мотивы и потребности',
+                questions: motivationQuestions, type: 'scale',
+                getResult: (answers) => {
+                    const scores = { ACHIEVEMENT:0, POWER:0, AFFILIATION:0, RECOGNITION:0, SECURITY:0 };
+                    const counts = { ACHIEVEMENT:0, POWER:0, AFFILIATION:0, RECOGNITION:0, SECURITY:0 };
+                    answers.forEach((ans, idx) => {
+                        const q = motivationQuestions[idx];
+                        if (q && q.category) { scores[q.category] += ans; counts[q.category]++; }
+                    });
+                    const avg = {};
+                    Object.keys(scores).forEach(cat => { avg[cat] = counts[cat] > 0 ? (scores[cat]/counts[cat]).toFixed(1) : 0; });
+                    const sorted = Object.entries(avg).sort((a,b) => b[1] - a[1]);
+                    const main = sorted[0][0];
+                    const categoryNames = { 'ACHIEVEMENT':'Достижение', 'POWER':'Власть', 'AFFILIATION':'Причастность', 'RECOGNITION':'Признание', 'SECURITY':'Безопасность' };
+                    const descriptions = { 'ACHIEVEMENT':'Вы стремитесь к успеху и результатам.', 'POWER':'Вы хотите влиять и управлять.', 'AFFILIATION':'Вы цените общение и дружбу.', 'RECOGNITION':'Вы хотите признания и уважения.', 'SECURITY':'Вы цените стабильность и надежность.' };
+                    return { resultText: `🎯 Ваш ведущий мотив: **${categoryNames[main]}** (${avg[main]}/5)\n\n${descriptions[main]}`, details: Object.entries(avg).map(([k,v]) => `${categoryNames[k]}: ${v}/5`).join('\n'), score: parseFloat(avg[main]) };
+                }
+            },
+            programming: {
+                name: 'Знание программирования', emoji: '💻', description: 'Тест по основам программирования',
+                questions: programmingQuestions, type: 'choice',
+                getResult: (answers) => {
+                    let correct = 0;
+                    answers.forEach((ans, idx) => { if (ans === programmingQuestions[idx].correct) correct++; });
+                    const total = programmingQuestions.length;
+                    const percent = Math.round((correct / total) * 100);
+                    let level = percent >= 80 ? '🏆 Эксперт!' : percent >= 60 ? '📚 Хороший уровень' : percent >= 40 ? '🌱 Начинающий' : '📖 Стоит подтянуть основы';
+                    return { resultText: `💻 Результат: **${correct} из ${total}** правильных ответов (${percent}%)\n\n${level}`, details: `Правильных ответов: ${correct}/${total}\nПроцент: ${percent}%`, score: percent };
+                }
+            }
+        };
+
+        // ==================== СОСТОЯНИЕ И ФУНКЦИИ ====================
+        let currentState = { screen: 'menu', testId: null, questionIndex: 0, answers: [], questions: [] };
+        const messagesEl = document.getElementById('messages');
+        const buttonsEl = document.getElementById('buttons');
+        const progressContainer = document.getElementById('progressContainer');
+        const testNameEl = document.getElementById('testName');
+        const questionCounterEl = document.getElementById('questionCounter');
+        const progressFill = document.getElementById('progressFill');
+
+        loadUserResults();
+
+        function addMessage(text, type = 'bot', options = null, isResult = false) {
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'bot-message';
+            if (isResult) {
+                msgDiv.className = 'result-message';
+                msgDiv.innerHTML = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>').replace(/\n/g, '<br>');
+            } else {
+                let html = `<div class="question-text">${text}</div>`;
+                if (options && options.length > 0) {
+                    html += '<div class="options-preview">';
+                    options.forEach((opt, idx) => { html += `<div class="option-preview"><span class="option-number">${idx + 1}</span>${opt}</div>`; });
+                    html += '</div>';
+                }
+                msgDiv.innerHTML = html;
+            }
+            messagesEl.appendChild(msgDiv);
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+        }
+
+        function setButtons(buttons) {
+            buttonsEl.innerHTML = '';
+            buttons.forEach(btn => {
+                const btnEl = document.createElement('button');
+                btnEl.className = `action-btn ${btn.class || ''}`;
+                btnEl.textContent = btn.label;
+                btnEl.onclick = btn.onClick;
+                buttonsEl.appendChild(btnEl);
+            });
+        }
+
+        function updateProgress() {
+            if (currentState.screen === 'test' && currentState.questions.length > 0) {
+                const answered = currentState.answers.length;
+                const total = currentState.questions.length;
+                progressFill.style.width = `${(answered / total) * 100}%`;
+                questionCounterEl.textContent = `Вопрос ${currentState.questionIndex + 1} из ${total}`;
+            }
+        }
+
+        function showMenu() {
+            currentState = { screen: 'menu', testId: null, questionIndex: 0, answers: [], questions: [] };
+            messagesEl.innerHTML = '';
+            progressContainer.classList.add('hidden');
+            addMessage(`👋 Привет, ${userName}! Выберите тест для прохождения:`, 'bot');
+            const menuHtml = `<div class="menu-grid">${Object.entries(TESTS).map(([id, test]) => {
+                const completed = hasCompletedTest(id);
+                const prevResult = completed ? getPreviousResult(id) : null;
+                return `<div class="menu-card" onclick="selectTest('${id}')">${completed ? '<div class="completed-badge">✓ Пройден</div>' : ''}<div class="menu-emoji">${test.emoji}</div><div class="menu-title">${test.name}</div><div class="menu-desc">${test.description}</div>${prevResult ? `<div class="last-result">Последний результат: ${prevResult.result.split('\n')[0].substring(0, 40)}...</div>` : ''}</div>`;
+            }).join('')}</div>`;
+            messagesEl.innerHTML += menuHtml;
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+            setButtons([]);
+        }
+
+        window.selectTest = function(testId) {
+            const test = TESTS[testId];
+            if (hasCompletedTest(testId)) {
+                const prevResult = getPreviousResult(testId);
+                addMessage(`📊 Вы уже проходили тест "${test.name}" ${new Date(prevResult.completedAt).toLocaleString()}`, 'bot');
+                addMessage(`Ваш предыдущий результат:\n${prevResult.result}`, 'bot', null, true);
+                setButtons([{ label: '🔄 Пройти заново', class: 'retry-btn', onClick: () => startTest(testId) }, { label: '🏠 В меню', class: 'menu-btn', onClick: showMenu }]);
+            } else { startTest(testId); }
+        };
+
+        function startTest(testId) {
+            const test = TESTS[testId];
+            currentState = { screen: 'test', testId: testId, questionIndex: 0, answers: [], questions: test.questions };
+            messagesEl.innerHTML = '';
+            progressContainer.classList.remove('hidden');
+            testNameEl.textContent = `${test.emoji} ${test.name}`;
+            addMessage(`Начинаем тест: ${test.name}\nВсего вопросов: ${test.questions.length}`, 'bot');
+            showQuestion();
+        }
+
+        function showQuestion() {
+            const { questions, questionIndex, testId } = currentState;
+            const test = TESTS[testId];
+            const q = questions[questionIndex];
+            
+            if (test.type === 'scale') addMessage(`${q.question}\n\nОцените от 1 до 5 (1 - не согласен, 5 - полностью согласен)`, 'bot');
+            else if (test.type === 'choice') addMessage(q.question, 'bot', q.options);
+            else addMessage(q.question, 'bot', [q.A, q.B]);
+            
+            let buttons = [];
+            if (test.type === 'scale') for (let i = 1; i <= 5; i++) buttons.push({ label: i.toString(), class: 'option-btn', onClick: () => handleAnswer(i) });
+            else if (test.type === 'choice') for (let i = 0; i < q.options.length; i++) buttons.push({ label: (i + 1).toString(), class: 'option-btn', onClick: () => handleAnswer(i) });
+            else buttons = [{ label: '1', class: 'option-btn', onClick: () => handleAnswer('A') }, { label: '2', class: 'option-btn', onClick: () => handleAnswer('B') }];
+            buttons.push({ label: '🏠 В меню', class: 'menu-btn', onClick: showMenu });
+            setButtons(buttons);
+            updateProgress();
+        }
+
+        function handleAnswer(answer) {
+            currentState.answers.push(answer);
+            if (currentState.questionIndex + 1 >= currentState.questions.length) finishTest();
+            else { currentState.questionIndex++; showQuestion(); }
+        }
+
+        function finishTest() {
+            const test = TESTS[currentState.testId];
+            const result = test.getResult(currentState.answers);
+            saveTestResult(currentState.testId, { resultText: result.resultText, details: result.details, score: result.score, answers: currentState.answers });
+            addMessage('✅ Тест завершен!', 'bot');
+            addMessage(result.resultText, 'bot', null, true);
+            if (result.details) addMessage(`📈 Детализация:\n${result.details}`, 'bot');
+            setButtons([{ label: '🔄 Пройти заново', class: 'retry-btn', onClick: () => startTest(currentState.testId) }, { label: '📋 К списку тестов', onClick: showMenu }]);
+            currentState.screen = 'result';
+            progressContainer.classList.add('hidden');
+        }
+
+        showMenu();
+    </script>
+</body>
+</html>
